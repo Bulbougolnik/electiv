@@ -8,7 +8,7 @@ skinparam defaultFontName Arial
 skinparam packageStyle rectangle
 
 package "ROS 2: управление экспериментом" {
-  [Experiment Supervisor\nControl Mode Manager\nActuator Monitor] as supervisor
+  [Experiment manager] as supervisor
  
 }
 
