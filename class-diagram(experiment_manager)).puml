@@ -1,0 +1,103 @@
+@startuml
+title Experiment Manager: компактная диаграмма классов
+
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+left to right direction
+
+class ExperimentManagerNode <<LifecycleNode>> {
+  +start(configPath)
+  +abort(reason)
+}
+
+package "Задание" {
+  class ConfigLoader {
+    +load(path): ExperimentConfig
+  }
+  class ExperimentConfig {
+    templates, positions,
+    loads, speeds,
+    thermalStates, repeats, seed
+  }
+}
+
+package "План" {
+  class ScenarioGenerator {
+    +generate(cfg): List<TestCase>
+  }
+  class TestCase {
+    targetAngle, speed,
+    load, thermal, blockId,
+    expectedTorque
+  }
+  class RunPlanner {
+    +buildPlan(cases, seed): RunPlan
+  }
+}
+
+package "Проверка" {
+  class TorqueModel <<interface>> {
+    +estimate(case): TorqueEstimate
+  }
+  class FeasibilityChecker {
+    +check(case): FeasibilityReport
+  }
+  class Constraint <<interface>> {
+    +evaluate(case, estimate)
+  }
+  note bottom of Constraint
+    Реализации: момент, скорость,
+    угол, кинематика, тепловое окно
+  end note
+}
+
+package "Исполнение" {
+  class TestRunner {
+    +run(case): RunResult
+    state: RunState
+  }
+  class TrajectoryPlanner {
+    +plan(case): Trajectory
+  }
+  class SafetyMonitor {
+    +check(standState): Verdict
+  }
+}
+
+package "Интерфейс стенда" {
+  class ControlAdapter {
+    +sendEffort(tau)
+    +getJointState()
+    +getTemperatures()
+    +getReferenceTorque()
+  }
+  class LoggerClient {
+    +startRun(passport)
+    +stopRun(status)
+  }
+}
+
+ExperimentManagerNode *-- ConfigLoader
+ExperimentManagerNode *-- ScenarioGenerator
+ExperimentManagerNode *-- RunPlanner
+ExperimentManagerNode *-- FeasibilityChecker
+ExperimentManagerNode *-- TestRunner
+
+ConfigLoader ..> ExperimentConfig
+ScenarioGenerator ..> ExperimentConfig
+ScenarioGenerator ..> TestCase : создаёт
+RunPlanner ..> TestCase : упорядочивает
+
+FeasibilityChecker --> TorqueModel
+FeasibilityChecker o-- Constraint
+
+TestRunner --> TrajectoryPlanner
+TestRunner --> SafetyMonitor
+TestRunner --> ControlAdapter
+TestRunner --> LoggerClient
+SafetyMonitor --> ControlAdapter
+
+@enduml
