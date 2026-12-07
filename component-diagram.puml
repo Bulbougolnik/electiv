@@ -1,0 +1,57 @@
+
+@startuml
+title Архитектура управления и регистрации эксперимента
+
+skinparam componentStyle uml2
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam packageStyle rectangle
+
+package "ROS 2: управление экспериментом" {
+  [Experiment manager] as supervisor
+ 
+}
+
+package "ROS 2 Control" {
+  [Controller Manager\nEffort Controller\nState Broadcasters] as control
+  [Actuator Hardware Interface] as hardware
+}
+
+package "Измерительный и исполнительный контур" {
+  [MCU + BLDC Driver\nКонтур тока / момента\nОпрос датчиков, timestamp] as mcu
+}
+
+package "Физический стенд" {
+  [BLDC + редуктор] as actuator
+  [Эталонный датчик момента] as torque
+  [Энкодер + датчик тока\nДатчики температуры] as sensors
+  [Нагрузка\nРычаг + груз] as load
+}
+
+package "Регистрация и анализ" {
+  [Experiment Logger\nCSV + паспорт испытания] as logger
+  [rosbag2] as bag
+  [Calibration / QC / RMSE] as qc
+}
+
+supervisor --> control : Заданный момент
+control --> hardware : effort [Н·м]
+hardware <--> mcu : CAN / Serial
+
+mcu --> actuator : Команда драйверу
+actuator --> torque
+torque --> mcu : Измеренный момент
+sensors --> mcu : Измерения
+load --> actuator : Механическая нагрузка
+
+mcu --> logger : Сырые данные\n1 кГц + timestamp
+control --> bag : ROS-топики
+logger --> qc : CSV + metadata
+bag --> qc : Дополнительные данные
+
+note bottom of mcu
+Быстрый измерительный контур 1 кГц
+и аппаратная защита работают независимо от ROS 2.
+end note
+
+@enduml
